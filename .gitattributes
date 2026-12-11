@@ -1,1 +1,4 @@
 **/wwwroot/libs/** linguist-vendored
+
+# Shell scripts run in Linux containers (PORT-54)
+*.sh text eol=lf

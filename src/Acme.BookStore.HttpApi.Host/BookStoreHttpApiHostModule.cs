@@ -38,6 +38,7 @@ using Volo.Abp.OpenIddict;
 using Volo.Abp.Swashbuckle;
 using Volo.Abp.Studio.Client.AspNetCore;
 using Volo.Abp.Security.Claims;
+using Volo.Abp.Security.Encryption;
 
 namespace Acme.BookStore;
 
@@ -60,6 +61,9 @@ public class BookStoreHttpApiHostModule : AbpModule
         var hostingEnvironment = context.Services.GetHostingEnvironment();
         var configuration = context.Services.GetConfiguration();
 
+        // Fail closed (PORT-54): outside Development the secrets must come from the environment.
+        SecretConfigurationValidator.ValidateOrThrow(configuration, hostingEnvironment.IsDevelopment());
+
         PreConfigure<OpenIddictBuilder>(builder =>
         {
             builder.AddValidation(options =>
@@ -79,7 +83,10 @@ public class BookStoreHttpApiHostModule : AbpModule
 
             PreConfigure<OpenIddictServerBuilder>(serverBuilder =>
             {
-                serverBuilder.AddProductionEncryptionAndSigningCertificate("openiddict.pfx", "3e47f93b-2741-4b46-a237-b9f483d06f7f");
+                // Passphrase of openiddict.pfx comes from OpenIddict__CertificatePassPhrase (validated above).
+                serverBuilder.AddProductionEncryptionAndSigningCertificate(
+                    "openiddict.pfx",
+                    configuration[SecretConfigurationValidator.CertificatePassPhraseKey]!);
                 serverBuilder.SetIssuer(new Uri(configuration["AuthServer:Authority"]!));
             });
         }
@@ -100,6 +107,15 @@ public class BookStoreHttpApiHostModule : AbpModule
             Configure<OpenIddictServerAspNetCoreOptions>(options =>
             {
                 options.DisableTransportSecurityRequirement = true;
+            });
+        }
+
+        if (hostingEnvironment.IsDevelopment() && string.IsNullOrWhiteSpace(configuration[SecretConfigurationValidator.StringEncryptionKey]))
+        {
+            // An empty configured value would override ABP's built-in default; keep that default for local development only.
+            Configure<AbpStringEncryptionOptions>(options =>
+            {
+                options.DefaultPassPhrase = new AbpStringEncryptionOptions().DefaultPassPhrase;
             });
         }
 
