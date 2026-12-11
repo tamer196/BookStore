@@ -12,6 +12,13 @@ public class Program
 {
     public async static Task<int> Main(string[] args)
     {
+        // Bootstrap logger so start-up failures (for example a missing secret, PORT-54) are always visible.
+        Log.Logger = new LoggerConfiguration()
+            .MinimumLevel.Information()
+            .Enrich.FromLogContext()
+            .WriteTo.Console()
+            .CreateBootstrapLogger();
+
         try
         {
             Log.Information("Starting Acme.BookStore.HttpApi.Host.");

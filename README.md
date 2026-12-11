@@ -15,6 +15,27 @@ The solution comes with a default configuration that works out of the box. Howev
 
 ** Check the `ConnectionStrings` in `appsettings.json` files under the `Acme.BookStore.HttpApi.Host` and `Acme.BookStore.DbMigrator` projects and change it if you need.
 **
+
+#### Secrets
+
+No secret is stored in the repository. The host reads these two values from the environment (or from `dotnet user-secrets` for local development):
+
+| Environment variable | Used for | Required |
+|---|---|---|
+| `StringEncryption__DefaultPassPhrase` | ABP string encryption (encrypted settings and values) | Every environment except `Development` |
+| `OpenIddict__CertificatePassPhrase` | Passphrase of `openiddict.pfx` (OpenIddict production signing and encryption certificate) | Every environment except `Development` |
+
+* Copy `.env.example` to `.env` (ignored by git), replace the `change-me-...` placeholders with long random values and load it into the environment of the host (`docker run --env-file .env ...`, your process manager, or your shell). Never commit `.env`.
+* In `Development` both values are optional: ABP's development certificate is used, and string encryption keeps ABP's built-in default. For local development you can set them with user-secrets:
+
+  ```bash
+  cd src/Acme.BookStore.HttpApi.Host
+  dotnet user-secrets init
+  dotnet user-secrets set "StringEncryption:DefaultPassPhrase" "<random value>"
+  ```
+
+* **Fail closed:** in any other environment (for example `Production`) the host refuses to start, with a configuration error naming the variable, when a value is missing, empty or still starts with `change-me`.
+* The passphrases that were committed to this repository earlier are public for good. Do not use them anywhere.
 ### Before running the application
 
 * Run `abp install-libs` command on your solution folder to install client-side package dependencies. This step is automatically done when you create a new solution, if you didn't especially disabled it. However, you should run it yourself if you have first cloned this solution from your source control, or added a new client-side package dependency to your solution.
@@ -27,10 +48,10 @@ In the production environment, you need to use a production signing certificate.
 To generate a signing certificate, you can use the following command:
 
 ```bash
-dotnet dev-certs https -v -ep openiddict.pfx -p 3e47f93b-2741-4b46-a237-b9f483d06f7f
+dotnet dev-certs https -v -ep openiddict.pfx -p "$OpenIddict__CertificatePassPhrase"
 ```
 
-> `3e47f93b-2741-4b46-a237-b9f483d06f7f` is the password of the certificate, you can change it to any password you want.
+> Generate your own random passphrase and export it as `OpenIddict__CertificatePassPhrase` (see [Secrets](#secrets)). Never commit the passphrase or the `.pfx` file, and never reuse a value that was ever committed to this repository.
 
 It is recommended to use **two** RSA certificates, distinct from the certificate(s) used for HTTPS: one for encryption, one for signing.
 

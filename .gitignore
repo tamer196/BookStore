@@ -272,3 +272,7 @@ src/Acme.BookStore.Blazor.Server.Tiered/Logs/*
 # IdentityServer temp files
 tempkey.rsa
 tempkey.jwk
+# Local secrets (PORT-54): commit .env.example, never .env
+.env
+.env.*
+!.env.example
