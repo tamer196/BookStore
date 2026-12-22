@@ -6,7 +6,7 @@ This is a layered startup solution based on [Domain Driven Design (DDD)](https:/
 
 ### Pre-requirements
 
-* [.NET8.0+ SDK](https://dotnet.microsoft.com/download/dotnet)
+* [.NET 10 SDK (10.0.100 or newer)](https://dotnet.microsoft.com/download/dotnet)
 * [Node v18 or 20](https://nodejs.org/en)
 
 ### Configurations

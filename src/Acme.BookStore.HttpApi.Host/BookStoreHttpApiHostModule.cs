@@ -14,9 +14,8 @@ using OpenIddict.Validation.AspNetCore;
 using OpenIddict.Server.AspNetCore;
 using Acme.BookStore.EntityFrameworkCore;
 using Acme.BookStore.MultiTenancy;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using Volo.Abp;
-using Volo.Abp.Studio;
 using Volo.Abp.Account;
 using Volo.Abp.Account.Web;
 using Volo.Abp.AspNetCore.MultiTenancy;
@@ -36,7 +35,6 @@ using Volo.Abp.AspNetCore.Serilog;
 using Volo.Abp.Identity;
 using Volo.Abp.OpenIddict;
 using Volo.Abp.Swashbuckle;
-using Volo.Abp.Studio.Client.AspNetCore;
 using Volo.Abp.Security.Claims;
 using Volo.Abp.Security.Encryption;
 
@@ -44,7 +42,6 @@ namespace Acme.BookStore;
 
 [DependsOn(
     typeof(BookStoreHttpApiModule),
-    typeof(AbpStudioClientAspNetCoreModule),
     typeof(AbpAspNetCoreMvcUiLeptonXLiteThemeModule),
     typeof(AbpAutofacModule),
     typeof(AbpAspNetCoreMultiTenancyModule),
@@ -242,7 +239,6 @@ public class BookStoreHttpApiHostModule : AbpModule
         }
         
         app.UseStaticFiles();
-        app.UseAbpStudioLink();
         app.UseRouting();
         app.UseAbpSecurityHeaders();
         app.UseCors();

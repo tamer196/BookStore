@@ -1,9 +1,10 @@
 # Test runners (PORT-54). Each service exits with the test result:
+#   docker compose -f compose.test.yaml run --rm tests          # whole solution, as CI does
 #   docker compose -f compose.test.yaml run --rm unit-tests
 #   docker compose -f compose.test.yaml run --rm fail-closed
 # Use your own project name to avoid clashes: COMPOSE_PROJECT_NAME=bookstore-<handle>
 x-dotnet: &dotnet
-  image: mcr.microsoft.com/dotnet/sdk:8.0
+  image: mcr.microsoft.com/dotnet/sdk:10.0
   working_dir: /repo
   entrypoint: ["bash", "/repo/test/docker-entry.sh"]
   volumes:
@@ -15,6 +16,11 @@ x-dotnet: &dotnet
     NUGET_PACKAGES: /root/.nuget/packages
 
 services:
+  # Restore, build and test the whole solution (same steps as the CI job "Services (.NET)").
+  tests:
+    <<: *dotnet
+    command: ["bash", "-c", "dotnet restore Acme.BookStore.sln && dotnet build Acme.BookStore.sln -c Release --no-restore && dotnet test Acme.BookStore.sln -c Release --no-build"]
+
   # Unit tests of the secret validation (no database needed).
   unit-tests:
     <<: *dotnet
