@@ -3,7 +3,7 @@
 #   docker compose -f compose.test.yaml run --rm fail-closed
 # Use your own project name to avoid clashes: COMPOSE_PROJECT_NAME=bookstore-<handle>
 x-dotnet: &dotnet
-  image: mcr.microsoft.com/dotnet/sdk:8.0
+  image: mcr.microsoft.com/dotnet/sdk:11.0
   working_dir: /repo
   entrypoint: ["bash", "/repo/test/docker-entry.sh"]
   volumes:
