@@ -5,12 +5,23 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Acme.BookStore.Migrations
 {
-    /// <inheritdoc />
+    /// <summary>
+    /// Schema of the ABP 10.7.1 modules. Forward-only: Down restores the dropped OpenIddict audit columns
+    /// but not their values, and the soft-deleted tokens/authorizations purged in Up cannot come back.
+    /// </summary>
     public partial class Upgrade_To_Abp_10_7_1 : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            // ABP 10 no longer models IsDeleted on OpenIddict tokens/authorizations. Dropping the column would
+            // make soft-deleted (revoked) rows live again, so purge them first. Tokens go first: they reference authorizations.
+            migrationBuilder.Sql(@"
+DELETE FROM [OpenIddictTokens]
+ WHERE [IsDeleted] = 1
+    OR [AuthorizationId] IN (SELECT [Id] FROM [OpenIddictAuthorizations] WHERE [IsDeleted] = 1);
+DELETE FROM [OpenIddictAuthorizations] WHERE [IsDeleted] = 1;");
+
             migrationBuilder.DropIndex(
                 name: "IX_AbpPermissions_Name",
                 table: "AbpPermissions");
