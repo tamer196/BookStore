@@ -14,6 +14,7 @@ public static class SecretConfigurationValidator
 
     public const string StringEncryptionKey = "StringEncryption:DefaultPassPhrase";
     public const string CertificatePassPhraseKey = "OpenIddict:CertificatePassPhrase";
+    public const string ConnectionStringKey = "ConnectionStrings:Default";
 
     /// <summary>
     /// Returns one message per invalid setting (empty when the configuration is valid).
@@ -30,6 +31,7 @@ public static class SecretConfigurationValidator
 
         Check(configuration, StringEncryptionKey, errors);
         Check(configuration, CertificatePassPhraseKey, errors);
+        CheckConnectionString(configuration, errors);
         return errors;
     }
 
@@ -42,6 +44,15 @@ public static class SecretConfigurationValidator
             throw new InvalidOperationException(
                 "Invalid secret configuration: " + string.Join("; ", errors) +
                 ". Set the environment variables (see .env.example and README > Configuration).");
+        }
+    }
+
+    /// <summary>The database connection string is deployment configuration (no developer-machine default is committed).</summary>
+    private static void CheckConnectionString(IConfiguration configuration, List<string> errors)
+    {
+        if (string.IsNullOrWhiteSpace(configuration[ConnectionStringKey]))
+        {
+            errors.Add($"{ConnectionStringKey} is missing (environment variable ConnectionStrings__Default)");
         }
     }
 

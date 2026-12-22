@@ -17,6 +17,7 @@ public static class HealthChecksBuilderExtensions
         healthChecksBuilder.AddCheck<BookStoreDatabaseCheck>("BookStore DbContext Check", tags: new string[] { "database" });
 
         services.ConfigureHealthCheckEndpoint("/health-status");
+        services.ConfigureLiveAndReadyEndpoints();
 
         // If you don't want to add HealthChecksUI, remove following configurations.
         var configuration = services.GetConfiguration();
@@ -40,6 +41,28 @@ public static class HealthChecksBuilderExtensions
             options.UIPath = "/health-ui";
             options.ApiPath = "/health-api";
         });
+    }
+
+    /// <summary>
+    /// Plain probes for containers and orchestrators (System Design): <c>/health/live</c> only proves the process
+    /// answers; <c>/health/ready</c> also runs the checks tagged "database". Both are anonymous and return no details.
+    /// </summary>
+    private static IServiceCollection ConfigureLiveAndReadyEndpoints(this IServiceCollection services)
+    {
+        services.Configure<AbpEndpointRouterOptions>(options =>
+        {
+            options.EndpointConfigureActions.Add(endpointContext =>
+            {
+                endpointContext.Endpoints.MapHealthChecks(
+                    "/health/live",
+                    new HealthCheckOptions { Predicate = _ => false, AllowCachingResponses = false });
+                endpointContext.Endpoints.MapHealthChecks(
+                    "/health/ready",
+                    new HealthCheckOptions { Predicate = check => check.Tags.Contains("database"), AllowCachingResponses = false });
+            });
+        });
+
+        return services;
     }
 
     private static IServiceCollection ConfigureHealthCheckEndpoint(this IServiceCollection services, string path)
