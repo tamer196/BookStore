@@ -5,7 +5,9 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
+using Acme.BookStore.Seeding;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging.Abstractions;
 using Volo.Abp.Data;
 using Volo.Abp.DependencyInjection;
@@ -23,23 +25,29 @@ public class BookStoreDbMigrationService : ITransientDependency
     private readonly IEnumerable<IBookStoreDbSchemaMigrator> _dbSchemaMigrators;
     private readonly ITenantRepository _tenantRepository;
     private readonly ICurrentTenant _currentTenant;
+    private readonly SeedOptions _seed;
 
     public BookStoreDbMigrationService(
         IDataSeeder dataSeeder,
         ITenantRepository tenantRepository,
         ICurrentTenant currentTenant,
-        IEnumerable<IBookStoreDbSchemaMigrator> dbSchemaMigrators)
+        IEnumerable<IBookStoreDbSchemaMigrator> dbSchemaMigrators,
+        IOptions<SeedOptions> seedOptions)
     {
         _dataSeeder = dataSeeder;
         _tenantRepository = tenantRepository;
         _currentTenant = currentTenant;
         _dbSchemaMigrators = dbSchemaMigrators;
+        _seed = seedOptions.Value;
 
         Logger = NullLogger<BookStoreDbMigrationService>.Instance;
     }
 
     public async Task MigrateAsync()
     {
+        // Fail closed before touching the database: no seed password has a default (PORT-35).
+        _seed.ValidateOrThrow();
+
         var initialMigrationAdded = AddInitialMigrationIfNotExist();
 
         if (initialMigrationAdded)
@@ -102,9 +110,9 @@ public class BookStoreDbMigrationService : ITransientDependency
         
         await _dataSeeder.SeedAsync(new DataSeedContext(tenant?.Id)
             .WithProperty(IdentityDataSeedContributor.AdminEmailPropertyName,
-                BookStoreConsts.AdminEmailDefaultValue)
+                _seed.AdminEmail)
             .WithProperty(IdentityDataSeedContributor.AdminPasswordPropertyName,
-                BookStoreConsts.AdminPasswordDefaultValue)
+                _seed.AdminPassword!)
         );
     }
 

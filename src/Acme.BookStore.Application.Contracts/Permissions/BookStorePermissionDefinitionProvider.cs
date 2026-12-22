@@ -11,8 +11,12 @@ public class BookStorePermissionDefinitionProvider : PermissionDefinitionProvide
     {
         var myGroup = context.AddGroup(BookStorePermissions.GroupName);
 
-        //Define your own permissions here. Example:
-        //myGroup.AddPermission(BookStorePermissions.MyPermission1, L("Permission:MyPermission1"));
+        // Books (PORT-35 needs the view permission for the seeded read-only role; PORT-37 enforces them on the
+        // endpoints and adds Authors).
+        var books = myGroup.AddPermission(BookStorePermissions.Books.Default, L("Permission:Books"));
+        books.AddChild(BookStorePermissions.Books.Create, L("Permission:Books.Create"));
+        books.AddChild(BookStorePermissions.Books.Edit, L("Permission:Books.Edit"));
+        books.AddChild(BookStorePermissions.Books.Delete, L("Permission:Books.Delete"));
     }
 
     private static LocalizableString L(string name)

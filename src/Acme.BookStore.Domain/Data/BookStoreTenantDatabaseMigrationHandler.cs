@@ -2,7 +2,9 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Acme.BookStore.Seeding;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Volo.Abp.Data;
 using Volo.Abp.DependencyInjection;
 using Volo.Abp.EventBus.Distributed;
@@ -24,6 +26,7 @@ public class BookStoreTenantDatabaseMigrationHandler :
     private readonly IDataSeeder _dataSeeder;
     private readonly ITenantStore _tenantStore;
     private readonly ILogger<BookStoreTenantDatabaseMigrationHandler> _logger;
+    private readonly SeedOptions _seed;
 
     public BookStoreTenantDatabaseMigrationHandler(
         IEnumerable<IBookStoreDbSchemaMigrator> dbSchemaMigrators,
@@ -31,7 +34,8 @@ public class BookStoreTenantDatabaseMigrationHandler :
         IUnitOfWorkManager unitOfWorkManager,
         IDataSeeder dataSeeder,
         ITenantStore tenantStore,
-        ILogger<BookStoreTenantDatabaseMigrationHandler> logger)
+        ILogger<BookStoreTenantDatabaseMigrationHandler> logger,
+        IOptions<SeedOptions> seedOptions)
     {
         _dbSchemaMigrators = dbSchemaMigrators;
         _currentTenant = currentTenant;
@@ -39,14 +43,15 @@ public class BookStoreTenantDatabaseMigrationHandler :
         _dataSeeder = dataSeeder;
         _tenantStore = tenantStore;
         _logger = logger;
+        _seed = seedOptions.Value;
     }
 
     public async Task HandleEventAsync(TenantCreatedEto eventData)
     {
         await MigrateAndSeedForTenantAsync(
             eventData.Id,
-            eventData.Properties.GetOrDefault("AdminEmail") ?? BookStoreConsts.AdminEmailDefaultValue,
-            eventData.Properties.GetOrDefault("AdminPassword") ?? BookStoreConsts.AdminPasswordDefaultValue
+            eventData.Properties.GetOrDefault("AdminEmail") ?? _seed.AdminEmail,
+            eventData.Properties.GetOrDefault("AdminPassword") ?? AdminPasswordFromSeed()
         );
     }
 
@@ -60,13 +65,13 @@ public class BookStoreTenantDatabaseMigrationHandler :
 
         await MigrateAndSeedForTenantAsync(
             eventData.Id,
-            BookStoreConsts.AdminEmailDefaultValue,
-            BookStoreConsts.AdminPasswordDefaultValue
+            _seed.AdminEmail,
+            AdminPasswordFromSeed()
         );
 
         /* You may want to move your data from the old database to the new database!
          * It is up to you. If you don't make it, new database will be empty
-         * (and tenant's admin password is reset to 1q2w3E*).
+         * (and the tenant's admin password is reset to Seed__AdminPassword).
          */
     }
 
@@ -79,9 +84,16 @@ public class BookStoreTenantDatabaseMigrationHandler :
 
         await MigrateAndSeedForTenantAsync(
             eventData.TenantId.Value,
-            BookStoreConsts.AdminEmailDefaultValue,
-            BookStoreConsts.AdminPasswordDefaultValue
+            _seed.AdminEmail,
+            AdminPasswordFromSeed()
         );
+    }
+
+    /// <summary>The tenant admin password comes from configuration (Seed__AdminPassword); there is no built-in default.</summary>
+    private string AdminPasswordFromSeed()
+    {
+        _seed.ValidateOrThrow();
+        return _seed.AdminPassword!;
     }
 
     private async Task MigrateAndSeedForTenantAsync(
