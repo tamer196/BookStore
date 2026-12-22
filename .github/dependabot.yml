@@ -11,11 +11,23 @@ updates:
     schedule: { interval: monthly }
     cooldown: { default-days: 7 }
     groups: { minor-and-patch: { update-types: [minor, patch] } }
+    ignore:
+      # ADR-017: stay on ABP 10.x / .NET 10; a major move is a planned task with a new ADR. Security updates are not blocked.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /
     schedule: { interval: monthly }
     cooldown: { default-days: 7 }
+    ignore:
+      # ADR-017: stay on ABP 10.x / .NET 10; a major move is a planned task with a new ADR. Security updates are not blocked.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker-compose
     directory: /
     schedule: { interval: monthly }
     cooldown: { default-days: 7 }
+    ignore:
+      # ADR-017 (same intent for the mcr.microsoft.com/dotnet images in compose files)
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
