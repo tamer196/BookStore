@@ -16,7 +16,9 @@ updates:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
-    directory: /
+    directories:
+      - /src/Acme.BookStore.HttpApi.Host
+      - /src/Acme.BookStore.DbMigrator
     schedule: { interval: monthly }
     cooldown: { default-days: 7 }
     ignore:

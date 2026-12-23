@@ -123,6 +123,7 @@ public class BookStoreHttpApiHostModule : AbpModule
         ConfigureSwagger(context, configuration);
         ConfigureVirtualFileSystem(context);
         ConfigureCors(context, configuration);
+        context.Services.AddBookStoreHealthChecks();
     }
 
     private void ConfigureAuthentication(ServiceConfigurationContext context)

@@ -9,34 +9,54 @@ This is a layered startup solution based on [Domain Driven Design (DDD)](https:/
 * [.NET 10 SDK (10.0.100 or newer)](https://dotnet.microsoft.com/download/dotnet)
 * [Node v18 or 20](https://nodejs.org/en)
 
-### Configurations
+### Run it with Docker (one command)
 
-The solution comes with a default configuration that works out of the box. However, you may consider to change the following configuration before running your solution:
+Needs Docker with Compose v2 and about 3 GB of free memory (SQL Server takes 2 GB).
 
-** Check the `ConnectionStrings` in `appsettings.json` files under the `Acme.BookStore.HttpApi.Host` and `Acme.BookStore.DbMigrator` projects and change it if you need.
-**
+```bash
+scripts/init-env.sh              # once: creates .env with random secrets (git-ignored)
+docker compose up --build        # SQL Server -> DbMigrator (migrations + seed) -> HttpApi.Host
+```
 
-#### Secrets
+* Order and health: `db` (healthcheck) -> `certgen` (creates the OpenIddict certificate once) -> `migrator` (applies the EF migrations, seeds, exits) -> `api` (healthcheck on `/health/ready`). The first start of SQL Server can take several minutes on a slow disk (it upgrades its system databases before it accepts logins); later starts take seconds.
+* API and Swagger: <http://localhost:3051/swagger> (change the host port with `API_PORT`). OpenAPI JSON: `/swagger/v1/swagger.json`. Probes: `/health/live` (process) and `/health/ready` (process + database).
+* Sign in with the users the seed created (passwords are the values in your `.env`): `admin` (`admin@example.com`, `Seed__AdminPassword`) and the read-only `reader` (`reader@example.com`, `Seed__ReaderPassword`). The OpenIddict password flow: `POST /connect/token` with `grant_type=password`, `client_id=BookStore_App`, `scope=BookStore`.
+* Demo data: 12 invented authors and 35 invented books of several types, loaded when `Seed__DemoData=true` (set in `.env.example` for local use). **Never expose a stack seeded with demo data.** With `Seed__DemoData` off (the default of the images) only the administrator and the OpenIddict clients are created.
+* Several stacks on one machine: `COMPOSE_PROJECT_NAME=bookstore-<name> API_PORT=<free port> docker compose up`. Stop and delete the data with `docker compose down -v`.
+* The images are built from `src/Acme.BookStore.HttpApi.Host/Dockerfile` and `src/Acme.BookStore.DbMigrator/Dockerfile` (build context: the repository root; non-root user, pinned base images).
+* The API listens on plain HTTP inside the compose network for local use. Put TLS in front of it and set `AuthServer__RequireHttpsMetadata=true` for anything else.
 
-No secret is stored in the repository. The host reads these two values from the environment (or from `dotnet user-secrets` for local development):
+### Configuration
 
-| Environment variable | Used for | Required |
+No secret and no connection string is stored in the repository. Everything comes from environment variables (see `.env.example`):
+
+| Variable | Used by | Meaning |
 |---|---|---|
-| `StringEncryption__DefaultPassPhrase` | ABP string encryption (encrypted settings and values) | Every environment except `Development` |
-| `OpenIddict__CertificatePassPhrase` | Passphrase of `openiddict.pfx` (OpenIddict production signing and encryption certificate) | Every environment except `Development` |
+| `ConnectionStrings__Default` | API, DbMigrator | SQL Server connection string (compose builds it from `MSSQL_SA_PASSWORD`). Required outside `Development`. |
+| `StringEncryption__DefaultPassPhrase` | API | ABP string encryption. Required outside `Development`. |
+| `OpenIddict__CertificatePassPhrase` | API | Passphrase of `openiddict.pfx`. Required outside `Development`. |
+| `OpenIddict__CertificatePath` | API | Path of `openiddict.pfx` (default `openiddict.pfx` in the app folder). |
+| `Seed__AdminPassword` | DbMigrator | Password of the administrator. Required, no default. |
+| `Seed__AdminEmail` | DbMigrator | E-mail of the administrator (default `admin@example.com`). |
+| `Seed__DemoData` | DbMigrator | `true` seeds invented authors/books and the read-only user (default `false`). |
+| `Seed__ReaderPassword` | DbMigrator | Password of `reader`. Required when `Seed__DemoData=true`. |
+| `App__SelfUrl`, `AuthServer__Authority`, `App__CorsOrigins`, `App__RedirectAllowedUrls` | API | Public URLs, CORS and redirects. |
 
-* Copy `.env.example` to `.env` (ignored by git), replace the `change-me-...` placeholders with long random values and load it into the environment of the host (`docker run --env-file .env ...`, your process manager, or your shell). Never commit `.env`.
-* In `Development` both values are optional: ABP's development certificate is used, and string encryption keeps ABP's built-in default. For local development you can set them with user-secrets:
-
-  ```bash
-  cd src/Acme.BookStore.HttpApi.Host
-  dotnet user-secrets init
-  dotnet user-secrets set "StringEncryption:DefaultPassPhrase" "<random value>"
-  ```
-
-* **Fail closed:** in any other environment (for example `Production`) the host refuses to start, with a configuration error naming the variable, when a value is missing, empty or still starts with `change-me`.
+* **Fail closed:** the API and the DbMigrator refuse to start, with an error naming the variable (never the value), when a required value is missing, empty or still a `change-me-...` placeholder.
+* Without Docker: set the variables in your shell or with `dotnet user-secrets` (`cd src/Acme.BookStore.HttpApi.Host && dotnet user-secrets set "ConnectionStrings:Default" "<connection string>"`), then run the DbMigrator and the host. `dotnet ef` reads `ConnectionStrings__Default` from the environment too (`dotnet tool restore` installs the pinned `dotnet-ef`).
+* In `Development` the two passphrases are optional: ABP's development certificate is used and string encryption keeps ABP's built-in default.
 * The passphrases that were committed to this repository earlier are public for good. Do not use them anywhere.
-### Before running the application
+
+### Tests
+
+```bash
+docker compose -f compose.test.yaml run --rm tests          # restore, build (NuGet audit) and every test project
+docker compose -f compose.test.yaml run --rm fail-closed    # the host refuses to start without valid secrets
+```
+
+CI additionally runs the migrations on a real SQL Server (`Database (SQL Server)`: old schema + revoked OpenIddict rows -> DbMigrator -> assertions, twice), starts the whole compose stack and smoke-tests it (`Docker stack`), and scans the repository and both images with Trivy (`Security scan`).
+
+### Before running the application (without Docker)
 
 * Run `abp install-libs` command on your solution folder to install client-side package dependencies. This step is automatically done when you create a new solution, if you didn't especially disabled it. However, you should run it yourself if you have first cloned this solution from your source control, or added a new client-side package dependency to your solution.
 * Run `Acme.BookStore.DbMigrator` to create the initial database. This step is also automatically done when you create a new solution, if you didn't especially disabled it. This should be done in the first run. It is also needed if a new database migration is added to the solution later.
@@ -51,7 +71,7 @@ To generate a signing certificate, you can use the following command:
 dotnet dev-certs https -v -ep openiddict.pfx -p "$OpenIddict__CertificatePassPhrase"
 ```
 
-> Generate your own random passphrase and export it as `OpenIddict__CertificatePassPhrase` (see [Secrets](#secrets)). Never commit the passphrase or the `.pfx` file, and never reuse a value that was ever committed to this repository.
+> `docker compose` generates this certificate for you on first start. Otherwise generate your own random passphrase and export it as `OpenIddict__CertificatePassPhrase` (see [Secrets](#secrets)). Never commit the passphrase or the `.pfx` file, and never reuse a value that was ever committed to this repository.
 
 It is recommended to use **two** RSA certificates, distinct from the certificate(s) used for HTTPS: one for encryption, one for signing.
 
