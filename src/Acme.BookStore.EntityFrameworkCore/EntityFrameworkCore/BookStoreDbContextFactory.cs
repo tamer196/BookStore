@@ -26,7 +26,9 @@ public class BookStoreDbContextFactory : IDesignTimeDbContextFactory<BookStoreDb
     {
         var builder = new ConfigurationBuilder()
             .SetBasePath(Path.Combine(Directory.GetCurrentDirectory(), "../Acme.BookStore.DbMigrator/"))
-            .AddJsonFile("appsettings.json", optional: false);
+            .AddJsonFile("appsettings.json", optional: false)
+            // ConnectionStrings__Default (the connection string is not committed): dotnet ef ... works from the environment.
+            .AddEnvironmentVariables();
 
         return builder.Build();
     }

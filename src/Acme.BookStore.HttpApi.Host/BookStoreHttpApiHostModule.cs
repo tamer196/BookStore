@@ -82,7 +82,7 @@ public class BookStoreHttpApiHostModule : AbpModule
             {
                 // Passphrase of openiddict.pfx comes from OpenIddict__CertificatePassPhrase (validated above).
                 serverBuilder.AddProductionEncryptionAndSigningCertificate(
-                    "openiddict.pfx",
+                    configuration["OpenIddict:CertificatePath"] ?? "openiddict.pfx",
                     configuration[SecretConfigurationValidator.CertificatePassPhraseKey]!);
                 serverBuilder.SetIssuer(new Uri(configuration["AuthServer:Authority"]!));
             });
@@ -123,6 +123,7 @@ public class BookStoreHttpApiHostModule : AbpModule
         ConfigureSwagger(context, configuration);
         ConfigureVirtualFileSystem(context);
         ConfigureCors(context, configuration);
+        context.Services.AddBookStoreHealthChecks();
     }
 
     private void ConfigureAuthentication(ServiceConfigurationContext context)

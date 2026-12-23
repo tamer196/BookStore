@@ -1,0 +1,17 @@
+# Keep secrets, VCS data and build output out of every build context (ADR-013).
+.git
+.github
+.env
+.env.*
+!.env.example
+**/bin
+**/obj
+**/node_modules
+**/Logs
+**/TestResults
+TestResults
+**/wwwroot/libs
+**/appsettings.secrets.json
+**/*.pfx
+test
+*.md

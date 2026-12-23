@@ -1,3 +1,5 @@
+using Acme.BookStore.Seeding;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Acme.BookStore.Localization;
@@ -39,6 +41,8 @@ public class BookStoreDomainModule : AbpModule
 {
     public override void ConfigureServices(ServiceConfigurationContext context)
     {
+        Configure<SeedOptions>(context.Services.GetConfiguration().GetSection(SeedOptions.SectionName));
+
         Configure<AbpMultiTenancyOptions>(options =>
         {
             options.IsEnabled = MultiTenancyConsts.IsEnabled;

@@ -9,6 +9,7 @@ public class SecretConfigurationValidatorTests
 {
     private const string Good1 = "a-real-string-encryption-pass-phrase";
     private const string Good2 = "a-real-certificate-pass-phrase";
+    private const string Conn = "Server=db;Database=BookStore;User Id=sa;Password=x;TrustServerCertificate=true";
 
     private static IConfiguration Config(params (string Key, string? Value)[] values)
     {
@@ -26,7 +27,8 @@ public class SecretConfigurationValidatorTests
     {
         var config = Config(
             (SecretConfigurationValidator.StringEncryptionKey, Good1),
-            (SecretConfigurationValidator.CertificatePassPhraseKey, Good2));
+            (SecretConfigurationValidator.CertificatePassPhraseKey, Good2),
+            (SecretConfigurationValidator.ConnectionStringKey, Conn));
 
         Assert.Empty(SecretConfigurationValidator.Validate(config, isDevelopment: false));
         SecretConfigurationValidator.ValidateOrThrow(config, isDevelopment: false);
@@ -48,6 +50,19 @@ public class SecretConfigurationValidatorTests
 
         Assert.Contains("StringEncryption__DefaultPassPhrase", ex.Message);
         Assert.Contains("OpenIddict__CertificatePassPhrase", ex.Message);
+        Assert.Contains("ConnectionStrings__Default", ex.Message);
+    }
+
+    [Fact]
+    public void Production_missing_connection_string_fails_and_names_the_environment_variable()
+    {
+        var config = Config(
+            (SecretConfigurationValidator.StringEncryptionKey, Good1),
+            (SecretConfigurationValidator.CertificatePassPhraseKey, Good2));
+
+        var error = Assert.Single(SecretConfigurationValidator.Validate(config, isDevelopment: false));
+
+        Assert.Contains("ConnectionStrings__Default", error);
     }
 
     [Theory]
@@ -58,7 +73,8 @@ public class SecretConfigurationValidatorTests
     {
         var config = Config(
             (SecretConfigurationValidator.StringEncryptionKey, value),
-            (SecretConfigurationValidator.CertificatePassPhraseKey, Good2));
+            (SecretConfigurationValidator.CertificatePassPhraseKey, Good2),
+            (SecretConfigurationValidator.ConnectionStringKey, Conn));
 
         var errors = SecretConfigurationValidator.Validate(config, isDevelopment: false);
 
@@ -74,7 +90,8 @@ public class SecretConfigurationValidatorTests
     {
         var config = Config(
             (SecretConfigurationValidator.StringEncryptionKey, Good1),
-            (SecretConfigurationValidator.CertificatePassPhraseKey, placeholder));
+            (SecretConfigurationValidator.CertificatePassPhraseKey, placeholder),
+            (SecretConfigurationValidator.ConnectionStringKey, Conn));
 
         var errors = SecretConfigurationValidator.Validate(config, isDevelopment: false);
 

@@ -1,0 +1,116 @@
+# Local stack: SQL Server -> DbMigrator (migrations + seed) -> HttpApi.Host.
+#   scripts/init-env.sh        # once: creates .env with random secrets
+#   docker compose up --build
+# Use your own project name and ports when several stacks run side by side:
+#   COMPOSE_PROJECT_NAME=bookstore-<handle> API_PORT=<port from your block> docker compose up
+# Stop and remove it (including data) with: docker compose down -v
+
+x-db-connection: &db-connection
+  ConnectionStrings__Default: "Server=db;Database=BookStore;User Id=sa;Password=${MSSQL_SA_PASSWORD:?set it in .env (scripts/init-env.sh)};TrustServerCertificate=true"
+
+services:
+  db:
+    # Pinned: the -latest tags change under us (and 2022-latest hung on this team's build host).
+    image: mcr.microsoft.com/mssql/server:2022-CU20-ubuntu-22.04
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?set it in .env (scripts/init-env.sh)}
+      MSSQL_MEMORY_LIMIT_MB: "1536"
+    mem_limit: 2g
+    volumes:
+      - db-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q \"SELECT 1\" -b -o /dev/null"]
+      # sa logins only work once SQL Server has finished upgrading its system databases after the "ready" message:
+      # about 30 s on a fast disk, 4 minutes on a slow one (first start only). Allow up to ~10 minutes.
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 30s
+    restart: unless-stopped
+
+  # One-shot: creates the OpenIddict production certificate (openiddict.pfx) once, from the pass phrase in .env.
+  certgen:
+    image: alpine:3.22
+    environment:
+      CERT_PASS: ${OpenIddict__CertificatePassPhrase:?set it in .env (scripts/init-env.sh)}
+    volumes:
+      - certs:/certs
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        if [ ! -s /certs/openiddict.pfx ]; then
+          apk add --no-cache openssl >/dev/null
+          openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=bookstore-openiddict" \
+            -keyout /tmp/key.pem -out /tmp/cert.pem 2>/dev/null
+          openssl pkcs12 -export -inkey /tmp/key.pem -in /tmp/cert.pem -out /certs/openiddict.pfx -passout env:CERT_PASS
+          rm -f /tmp/key.pem /tmp/cert.pem
+        fi
+        chown 1654:1654 /certs/openiddict.pfx
+        chmod 0400 /certs/openiddict.pfx
+    restart: "no"
+
+  migrator:
+    build:
+      context: .
+      dockerfile: src/Acme.BookStore.DbMigrator/Dockerfile
+    image: bookstore-migrator:${BOOKSTORE_TAG:-dev}
+    environment:
+      <<: *db-connection
+      Seed__AdminPassword: ${Seed__AdminPassword:?set it in .env (scripts/init-env.sh)}
+      Seed__DemoData: ${Seed__DemoData:-false}
+      Seed__ReaderPassword: ${Seed__ReaderPassword:-}
+      OpenIddict__Applications__BookStore_App__RootUrl: ${WEB_PUBLIC_URL:-http://localhost:3050}
+      OpenIddict__Applications__BookStore_Swagger__RootUrl: ${API_PUBLIC_URL:-http://localhost:3051}
+    depends_on:
+      db:
+        condition: service_healthy
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: src/Acme.BookStore.HttpApi.Host/Dockerfile
+    image: bookstore-api:${BOOKSTORE_TAG:-dev}
+    environment:
+      <<: *db-connection
+      StringEncryption__DefaultPassPhrase: ${StringEncryption__DefaultPassPhrase:?set it in .env (scripts/init-env.sh)}
+      OpenIddict__CertificatePassPhrase: ${OpenIddict__CertificatePassPhrase:?set it in .env (scripts/init-env.sh)}
+      OpenIddict__CertificatePath: /certs/openiddict.pfx
+      App__SelfUrl: ${API_PUBLIC_URL:-http://localhost:3051}
+      App__AngularUrl: ${WEB_PUBLIC_URL:-http://localhost:3050}
+      App__CorsOrigins: ${WEB_PUBLIC_URL:-http://localhost:3050}
+      App__RedirectAllowedUrls: ${WEB_PUBLIC_URL:-http://localhost:3050}
+      App__DisablePII: "true"
+      AuthServer__Authority: ${API_PUBLIC_URL:-http://localhost:3051}
+      # Plain HTTP on localhost only. Put TLS in front (and set this to true) for anything else.
+      AuthServer__RequireHttpsMetadata: "false"
+    ports:
+      - "${API_PORT:-3051}:8080"
+    volumes:
+      - certs:/certs:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      certgen:
+        condition: service_completed_successfully
+      migrator:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  certs:
