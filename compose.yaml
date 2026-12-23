@@ -32,7 +32,7 @@ services:
 
   # One-shot: creates the OpenIddict production certificate (openiddict.pfx) once, from the pass phrase in .env.
   certgen:
-    image: alpine:3.22
+    image: alpine:3.25
     environment:
       CERT_PASS: ${OpenIddict__CertificatePassPhrase:?set it in .env (scripts/init-env.sh)}
     volumes:
