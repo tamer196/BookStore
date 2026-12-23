@@ -24,6 +24,6 @@ ENV DOTNET_ENVIRONMENT=Production
 COPY --from=build --chown=app:app /out ./
 RUN mkdir -p /app/Logs && chown app:app /app/Logs
 USER app
-# A one-shot job: it has no listener, so the healthcheck only proves the runtime image is intact.
+# A one-shot job with no listener: there is nothing to probe, and compose tracks it by its exit code.
 HEALTHCHECK NONE
 ENTRYPOINT ["dotnet", "Acme.BookStore.DbMigrator.dll"]

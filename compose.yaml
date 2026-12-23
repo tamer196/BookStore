@@ -57,7 +57,8 @@ services:
     build:
       context: .
       dockerfile: src/Acme.BookStore.DbMigrator/Dockerfile
-    image: bookstore-migrator:${BOOKSTORE_TAG:-dev}
+    # scoped to the compose project so stacks of different people on one host do not overwrite each other's tags
+    image: ${COMPOSE_PROJECT_NAME:-bookstore}-migrator:${BOOKSTORE_TAG:-dev}
     environment:
       <<: *db-connection
       Seed__AdminPassword: ${Seed__AdminPassword:?set it in .env (scripts/init-env.sh)}
@@ -76,7 +77,7 @@ services:
     build:
       context: .
       dockerfile: src/Acme.BookStore.HttpApi.Host/Dockerfile
-    image: bookstore-api:${BOOKSTORE_TAG:-dev}
+    image: ${COMPOSE_PROJECT_NAME:-bookstore}-api:${BOOKSTORE_TAG:-dev}
     environment:
       <<: *db-connection
       StringEncryption__DefaultPassPhrase: ${StringEncryption__DefaultPassPhrase:?set it in .env (scripts/init-env.sh)}

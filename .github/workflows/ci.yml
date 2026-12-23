@@ -1,5 +1,4 @@
-# shared: ci-dotnet v1.0.1 (tamer196/tamer196.github.io/shared), trimmed for PORT-35 PR 1:
-# the image build/scan, API docs site and publish jobs are added with the Dockerfile (later PRs).
+# shared: ci-dotnet v1.0.1 (tamer196/tamer196.github.io/shared), adapted for BookStore (two images, SQL Server jobs).
 # Hardening (ADR-013): pinned action SHAs, persist-credentials: false, least-privilege permissions.
 name: CI
 
@@ -131,3 +130,67 @@ jobs:
       - name: Tear down
         if: ${{ always() }}
         run: docker compose down --volumes
+
+  # ADR-015 publishing: build once, push sha-<short> with provenance + SBOM, scan THE PUSHED DIGEST,
+  # and only then point latest at it. Runs on merges to the default branch, after every other job passed.
+  publish:
+    name: Publish image (${{ matrix.service }})
+    if: ${{ github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch }}
+    needs: [backend, security, database, stack]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: api
+            image: ghcr.io/tamer196/bookstore
+            dockerfile: src/Acme.BookStore.HttpApi.Host/Dockerfile
+          - service: migrator
+            image: ghcr.io/tamer196/bookstore-migrator
+            dockerfile: src/Acme.BookStore.DbMigrator/Dockerfile
+    env:
+      IMAGE: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ matrix.image }}
+          tags: type=sha
+      - id: push
+        name: Build once and push sha-<short> (provenance + SBOM)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+          provenance: mode=max
+          sbom: true
+      - name: Scan the pushed digest (latest moves only if this passes)
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          TRIVY_USERNAME: ${{ github.actor }}          # works while a new package is still private
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: >
+          docker run --rm -e TRIVY_USERNAME -e TRIVY_PASSWORD "$TRIVY_IMAGE"
+          image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress "$IMAGE@$DIGEST"
+      - name: Point latest at the scanned digest
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE@$DIGEST"
