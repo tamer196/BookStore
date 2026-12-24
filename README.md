@@ -25,6 +25,19 @@ docker compose up --build        # SQL Server -> DbMigrator (migrations + seed) 
 * Several stacks on one machine: `COMPOSE_PROJECT_NAME=bookstore-<name> API_PORT=<free port> docker compose up`. Stop and delete the data with `docker compose down -v`.
 * The images are built from `src/Acme.BookStore.HttpApi.Host/Dockerfile` and `src/Acme.BookStore.DbMigrator/Dockerfile` (build context: the repository root; non-root user, pinned base images).
 * The API listens on plain HTTP inside the compose network for local use. Put TLS in front of it and set `AuthServer__RequireHttpsMetadata=true` for anything else.
+* `.env` must come from `scripts/init-env.sh`: a plain copy of `.env.example` is rejected on purpose, because every `change-me-...` placeholder makes the services refuse to start.
+* Multi-tenancy: a tenant's administrator is created from the same `Seed__AdminPassword` (unless the tenant is created with its own password). The API logs an error and skips the tenant database setup when it is not set, so keep `Seed__AdminPassword` configured on the API container as well if you create tenants.
+
+### Published images
+
+Every merge to `master` publishes two images to GitHub Container Registry (built once, with provenance and an SBOM; `latest` moves only after Trivy scanned the pushed digest):
+
+| Image | Contents |
+|---|---|
+| `ghcr.io/tamer196/bookstore` | HttpApi.Host (API and auth server), port 8080 |
+| `ghcr.io/tamer196/bookstore-migrator` | DbMigrator: applies migrations, seeds, exits |
+
+Tags: `sha-<short commit>` (pin this one) and `latest`. Run them with the same environment variables as in the table below and a SQL Server of your own; the migrator must complete before the API starts.
 
 ### Configuration
 
