@@ -12,6 +12,7 @@ namespace Acme.BookStore.Authors
         [Required]
         public DateTime BirthDate { get; set; }
 
+        [StringLength(AuthorConsts.MaxShortBioLength)]
         public string ShortBio { get; set; }
     }
 }

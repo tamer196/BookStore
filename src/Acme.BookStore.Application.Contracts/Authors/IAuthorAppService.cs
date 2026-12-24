@@ -11,5 +11,11 @@ namespace Acme.BookStore.Authors
 
         Task<PagedResultDto<AuthorDto>> GetListAsync(GetAuthorListDto input);
 
+        Task<AuthorDto> CreateAsync(CreateAuthorDto input);
+
+        Task<AuthorDto> UpdateAsync(Guid id, UpdateAuthorDto input);
+
+        Task DeleteAsync(Guid id);
+
     }
 }

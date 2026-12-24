@@ -53,6 +53,12 @@ public abstract class BookStoreDemoSeedTests<TStartupModule> : BookStoreApplicat
     }
 
     [Fact]
+    public void Authors_view_permission_name_matches_the_permission_definition()
+    {
+        BookStoreDemoDataSeeder.AuthorsViewPermission.ShouldBe(BookStorePermissions.Authors.Default);
+    }
+
+    [Fact]
     public async Task Demo_seed_creates_authors_books_of_several_types_and_a_read_only_user()
     {
         await WithUnitOfWorkAsync(() => _seeder.SeedAsync(DemoOptions()));
@@ -86,6 +92,11 @@ public abstract class BookStoreDemoSeedTests<TStartupModule> : BookStoreApplicat
             (await _permissions.GetAsync(BookStorePermissions.Books.Create, role, name)).IsGranted.ShouldBeFalse();
             (await _permissions.GetAsync(BookStorePermissions.Books.Edit, role, name)).IsGranted.ShouldBeFalse();
             (await _permissions.GetAsync(BookStorePermissions.Books.Delete, role, name)).IsGranted.ShouldBeFalse();
+
+            (await _permissions.GetAsync(BookStorePermissions.Authors.Default, role, name)).IsGranted.ShouldBeTrue();
+            (await _permissions.GetAsync(BookStorePermissions.Authors.Create, role, name)).IsGranted.ShouldBeFalse();
+            (await _permissions.GetAsync(BookStorePermissions.Authors.Edit, role, name)).IsGranted.ShouldBeFalse();
+            (await _permissions.GetAsync(BookStorePermissions.Authors.Delete, role, name)).IsGranted.ShouldBeFalse();
         });
     }
 
