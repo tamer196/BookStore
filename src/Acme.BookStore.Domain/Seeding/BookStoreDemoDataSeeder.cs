@@ -24,6 +24,9 @@ public class BookStoreDemoDataSeeder : ITransientDependency
     /// <summary>Must equal <c>BookStorePermissions.Books.Default</c> (guarded by a test in Application.Tests).</summary>
     public const string BooksViewPermission = "BookStore.Books";
 
+    /// <summary>Must equal <c>BookStorePermissions.Authors.Default</c> (guarded by a test in Application.Tests).</summary>
+    public const string AuthorsViewPermission = "BookStore.Authors";
+
     private readonly IRepository<Book, Guid> _bookRepository;
     private readonly IAuthorRepository _authorRepository;
     private readonly AuthorManager _authorManager;
@@ -96,8 +99,9 @@ public class BookStoreDemoDataSeeder : ITransientDependency
             CheckErrors(await _roleManager.CreateAsync(new IdentityRole(Guid.NewGuid(), ReaderRoleName)));
         }
 
-        // View only: the role is granted the Books view permission and nothing else.
+        // View only: the role is granted the Books and Authors view permissions and nothing else.
         await _permissionManager.SetForRoleAsync(ReaderRoleName, BooksViewPermission, true);
+        await _permissionManager.SetForRoleAsync(ReaderRoleName, AuthorsViewPermission, true);
 
         if (await _userManager.FindByNameAsync("reader") != null)
         {

@@ -17,6 +17,12 @@ public class BookStorePermissionDefinitionProvider : PermissionDefinitionProvide
         books.AddChild(BookStorePermissions.Books.Create, L("Permission:Books.Create"));
         books.AddChild(BookStorePermissions.Books.Edit, L("Permission:Books.Edit"));
         books.AddChild(BookStorePermissions.Books.Delete, L("Permission:Books.Delete"));
+
+        // Authors (PORT-36).
+        var authors = myGroup.AddPermission(BookStorePermissions.Authors.Default, L("Permission:Authors"));
+        authors.AddChild(BookStorePermissions.Authors.Create, L("Permission:Authors.Create"));
+        authors.AddChild(BookStorePermissions.Authors.Edit, L("Permission:Authors.Edit"));
+        authors.AddChild(BookStorePermissions.Authors.Delete, L("Permission:Authors.Delete"));
     }
 
     private static LocalizableString L(string name)

@@ -39,5 +39,15 @@ namespace Acme.BookStore.Authors
                 .Take(maxResultCount)
                 .ToListAsync();
         }
+
+        public async Task<long> GetFilteredCountAsync(string filter = null)
+        {
+            return await DbSet
+                .WhereIf(
+                    !filter.IsNullOrWhiteSpace(),
+                    author => author.Name.Contains(filter)
+                )
+                .LongCountAsync();
+        }
     }
 }

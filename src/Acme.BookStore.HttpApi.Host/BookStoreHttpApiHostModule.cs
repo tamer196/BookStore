@@ -19,6 +19,7 @@ using Volo.Abp;
 using Volo.Abp.Account;
 using Volo.Abp.Account.Web;
 using Volo.Abp.AspNetCore.MultiTenancy;
+using Volo.Abp.AspNetCore.ExceptionHandling;
 using Volo.Abp.AspNetCore.Mvc;
 using Volo.Abp.Autofac;
 using Volo.Abp.Localization;
@@ -120,6 +121,7 @@ public class BookStoreHttpApiHostModule : AbpModule
         ConfigureUrls(configuration);
         ConfigureBundles();
         ConfigureConventionalControllers();
+        ConfigureDomainErrorStatusCodes();
         ConfigureSwagger(context, configuration);
         ConfigureVirtualFileSystem(context);
         ConfigureCors(context, configuration);
@@ -175,6 +177,16 @@ public class BookStoreHttpApiHostModule : AbpModule
                 options.FileSets.ReplaceEmbeddedByPhysical<BookStoreApplicationModule>(Path.Combine(hostingEnvironment.ContentRootPath, $"..{Path.DirectorySeparatorChar}Acme.BookStore.Application"));
             });
         }
+    }
+
+    /// <summary>Domain rule violations are conflicts (409), not "forbidden" (ABP's default 403 for business exceptions), so the UI can tell them apart from a missing permission.</summary>
+    private void ConfigureDomainErrorStatusCodes()
+    {
+        Configure<AbpExceptionHttpStatusCodeOptions>(options =>
+        {
+            options.Map(BookStoreDomainErrorCodes.AuthorAlreadyExists, System.Net.HttpStatusCode.Conflict);
+            options.Map(BookStoreDomainErrorCodes.AuthorHasBooks, System.Net.HttpStatusCode.Conflict);
+        });
     }
 
     private void ConfigureConventionalControllers()

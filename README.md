@@ -39,6 +39,24 @@ Every merge to `master` publishes two images to GitHub Container Registry (built
 
 Tags: `sha-<short commit>` (pin this one) and `latest`. Run them with the same environment variables as in the table below and a SQL Server of your own; the migrator must complete before the API starts.
 
+### Authors and books API
+
+| Endpoint | Permission | Notes |
+|---|---|---|
+| `GET /api/app/author` | `BookStore.Authors` | Paged (`skipCount`, `maxResultCount`), `filter` on the name, `sorting` = `name` or `birthDate` (+ ` desc`); `totalCount` is the filtered count. Any other sorting falls back to the name. |
+| `GET /api/app/author/{id}` | `BookStore.Authors` | |
+| `POST /api/app/author` | `BookStore.Authors.Create` | `name` (required, up to 64), `birthDate` (required), `shortBio` (optional, up to 512). |
+| `PUT /api/app/author/{id}` | `BookStore.Authors.Edit` | Same body. |
+| `DELETE /api/app/author/{id}` | `BookStore.Authors.Delete` | Refused while the author still has books. |
+| `GET /api/app/book/author-lookup` | | Id and name of every author, for the book form's author picker. |
+
+Domain rule violations answer **409 Conflict** with ABP's error body (`error.code`, localized `error.message`, `error.data`):
+
+* `BookStore:00001`: an author with this name already exists (`data.name`).
+* `BookStore:00002`: the author still has books and cannot be deleted (`data.name`, `data.bookCount`, `data.titles` = up to five titles).
+
+The seeded `reader` role gets the view permissions of Books and Authors only. Endpoint authorization for the Books service is PORT-37.
+
 ### Configuration
 
 No secret and no connection string is stored in the repository. Everything comes from environment variables (see `.env.example`):
