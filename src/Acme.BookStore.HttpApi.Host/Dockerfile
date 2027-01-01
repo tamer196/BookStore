@@ -3,7 +3,7 @@
 #   docker build -f src/Acme.BookStore.HttpApi.Host/Dockerfile -t bookstore-api .
 
 # --- client libraries (ABP "install-libs": the login pages need wwwroot/libs) ---
-FROM node:24.23.0-bookworm-slim AS node
+FROM node:24.24.0-bookworm-slim AS node
 FROM mcr.microsoft.com/dotnet/sdk:10.0-noble AS libs
 COPY --from=node /usr/local /usr/local
 COPY --from=node /opt /opt
